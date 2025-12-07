@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>8 Week Glow-Up Challenge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00c853">
+<style>
+body { font-family: Arial, Helvetica, sans-serif; background:#f4f4f4; margin:0; }
+header { background:linear-gradient(135deg,#111,#444); color:white; padding:70px 20px; text-align:center; }
+section { background:white; max-width:1000px; margin:25px auto; padding:40px 20px; border-radius:12px; }
+.card { background:#fafafa; padding:20px; border-radius:10px; margin-bottom:20px; }
+button { padding:10px 20px; border:none; background:#00c853; border-radius:20px; font-weight:bold; cursor:pointer; }
+button:disabled { background:#999; cursor:not-allowed; }
+.progress-bar { height:25px; background:#ddd; border-radius:20px; overflow:hidden; }
+.progress { height:100%; background:#00c853; text-align:center; font-weight:bold; line-height:25px; }
+.rank { font-size:1.4em; font-weight:bold; text-align:center; }
+.streak { text-align:center; font-size:1.2em; }
+.overlay { position: fixed; inset:0; background: rgba(0,0,0,0.85); display:flex; flex-direction:column; justify-content:center; align-items:center; z-index:9999; }
+.hidden { display:none; }
+.chest { width:120px; height:100px; background: linear-gradient(135deg,#b8860b,#ffd700); border-radius:15px; cursor:pointer; animation: glow 1.5s infinite alternate; }
+@keyframes glow { from { box-shadow:0 0 10px gold; } to { box-shadow:0 0 30px gold; } }
+@keyframes shake { 0% { transform: translate(0px,0px) rotate(0deg); } 20% { transform: translate(-2px,2px) rotate(-2deg); } 40% { transform: translate(2px,-2px) rotate(2deg); } 60% { transform: translate(-2px,2px) rotate(-1deg); } 80% { transform: translate(2px,-2px) rotate(1deg); } 100% { transform: translate(0px,0px) rotate(0deg); } }
+@keyframes pop { from { transform: scale(0); opacity:0; } to { transform: scale(1); opacity:1; } }
+.badge { width:170px; height:170px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:bold; text-align:center; animation: pop 0.8s ease-out forwards; }
+.badge-symbol { font-size:2.5em; }
+.badge-rank { font-size:1em; margin-top:5px; }
+.badge-period { font-size:0.7em; opacity:0.9; }
+.book { position:absolute; bottom:40px; padding:15px 25px; background:#222; color:white; border-radius:10px; font-weight:bold; }
+/* Particle sparks */
+.spark { position:absolute; width:6px; height:6px; background:gold; border-radius:50%; pointer-events:none; animation:fly 0.8s forwards; }
+@keyframes fly { 0% {opacity:1; transform:translate(0,0);} 100% {opacity:0; transform:translate(var(--x), var(--y));} }
+</style>
+</head>
+<body>
+
+<header>
+<h1>8 Week Glow-Up Challenge</h1>
+<p>Daily missions. Weekly quests. UNSTOPPABLE progression.</p>
+</header>
+
+<section>
+<h2>🏅 Player Stats</h2>
+<div class="card">
+<p><strong>XP:</strong> <span id="xp">0</span></p>
+<p><strong>Level:</strong> <span id="level">1</span></p>
+<p class="rank"><strong>Rank:</strong> <span id="rank">Bronze</span></p>
+<p class="streak">🔥 Streak: <span id="streak">0</span> days</p>
+<div class="progress-bar"><div class="progress" id="xpBar">0%</div></div>
+</div>
+</section>
+
+<section>
+<h2>🔥 Push-Up Bank</h2>
+<div class="card">
+<h3>Daily Goal: 60 push-ups</h3>
+<input type="number" id="pushInput" placeholder="Push-ups">
+<button onclick="addPushups()">Add</button>
+<p>Total Today: <span id="pushTotal">0</span></p>
+<p id="dayStatus"></p>
+</div>
+</section>
+
+<section>
+<h2>⭐ Weekly Bonus Challenges</h2>
+
+<div class="card">
+<h3>🏃 3km Run — +100 XP</h3>
+<button id="runBtn" onclick="completeChallenge('run',100)">Complete</button>
+</div>
+
+<div class="card">
+<h3>💪 10 Pull-Ups — +75 XP</h3>
+<button id="pullBtn" onclick="completeChallenge('pull',75)">Complete</button>
+</div>
+
+<div class="card">
+<h3>🔥 Combo Challenge — +150 XP</h3>
+<p>Push-ups + Squats + Pull-ups</p>
+<button id="comboBtn" onclick="completeChallenge('combo',150)">Complete</button>
+</div>
+</section>
+
+<section>
+<h2>🏆 Season Badges</h2>
+<div class="card" id="badges">
+<p>No badges yet — earn one this season 💪</p>
+</div>
+</section>
+
+<!-- BADGE UNLOCK OVERLAY -->
+<div id="badgeOverlay" class="overlay hidden">
+  <div class="chest" id="chest" onclick="openChest()"></div>
+  <div class="badge hidden" id="badgeReveal">
+    <div class="badge-symbol" id="badgeSymbol"></div>
+    <div class="badge-rank" id="badgeRank"></div>
+    <div class="badge-period" id="badgePeriod"></div>
+  </div>
+  <div class="book hidden" id="badgeBook">
+    📖 Badge Book
+  </div>
+</div>
+
+<script>
+// ---------- GAME DATA ----------
+const DAILY_GOAL=60;
+let xp=parseInt(localStorage.getItem("xp"))||0;
+let pushupsToday=parseInt(localStorage.getItem("pushupsToday"))||0;
+let streak=parseInt(localStorage.getItem("streak"))||0;
+let bonusGiven=localStorage.getItem("bonus")==="true";
+const today=new Date().toDateString();
+const seasonLength=56; // days
+const seasonStart=new Date(localStorage.getItem("seasonStart")||new Date().toDateString());
+localStorage.setItem("seasonStart",seasonStart.toDateString());
+
+// ---------- RANK SYSTEM ----------
+function xpForLevel(lvl){ return 100 + (lvl-1)*150; }
+function getLevel(x){
+  let lvl=1, cur=x;
+  while(cur>=xpForLevel(lvl)){ cur-=xpForLevel(lvl); lvl++; }
+  return {lvl, cur, need:xpForLevel(lvl)};
+}
+function getRank(lvl){
+  const r=["Bronze","Silver","Gold","Platinum","Diamond","Ruby","Emerald","Elite","Champion","Beast","Elite Platinum","Elite Diamond","Elite Ruby","Elite Emerald","Elite Champion","Elite Beast","UNSTOPPABLE BEAST"];
+  return r[Math.min(Math.floor(lvl/10), r.length-1)];
+}
+
+// ---------- PUSHUPS ----------
+function addPushups(){
+  const v=parseInt(document.getElementById("pushInput").value);
+  if(!v||v<=0) return;
+  pushupsToday+=v;
+  xp+=v*5;
+  if(pushupsToday>=DAILY_GOAL && !bonusGiven){
+    xp+=50;
+    streak++;
+    bonusGiven=true;
+    localStorage.setItem("bonus","true");
+    localStorage.setItem("completed","true");
+    localStorage.setItem("streak",streak);
+    createSparks(20);
+  }
+  localStorage.setItem("xp",xp);
+  localStorage.setItem("pushupsToday",pushupsToday);
+  document.getElementById("pushInput").value="";
+  updateUI();
+}
+
+// ---------- BONUS CHALLENGES ----------
+function completeChallenge(type, reward){
+  if(localStorage.getItem("challenge_"+type)) return;
+  xp+=reward;
+  localStorage.setItem("xp",xp);
+  localStorage.setItem("challenge_"+type,"true");
+  createSparks(15);
+  updateUI();
+}
+
+// ---------- UPDATE UI ----------
+function updateUI(){
+  const d=getLevel(xp);
+  document.getElementById("xp").innerText=xp;
+  document.getElementById("level").innerText=d.lvl;
+  document.getElementById("rank").innerText=getRank(d.lvl);
+  document.getElementById("streak").innerText=streak;
+  document.getElementById("pushTotal").innerText=pushupsToday;
+  const pct=(d.cur/d.need)*100;
+  document.getElementById("xpBar").style.width=pct+"%";
+  document.getElementById("xpBar").innerText=Math.floor(pct)+"%";
+  document.getElementById("dayStatus").innerText = pushupsToday>=DAILY_GOAL?"✅ Goal completed!":"Keep going 🔥";
+  document.getElementById("runBtn").disabled=localStorage.getItem("challenge_run");
+  document.getElementById("pullBtn").disabled=localStorage.getItem("challenge_pull");
+  document.getElementById("comboBtn").disabled=localStorage.getItem("challenge_combo");
+}
+
+// ---------- RANK STYLES ----------
+const rankStyles = {
+  "Bronze": { color: "#cd7f32", symbol: "🛡️" },
+  "Silver": { color: "#c0c0c0", symbol: "⚔️" },
+  "Gold": { color: "#ffd700", symbol: "👑" },
+  "Platinum": { color: "#6bd1ff", symbol: "💎" },
+  "Diamond": { color: "#00e5ff", symbol: "🔷" },
+  "Ruby": { color: "#e53935", symbol: "♦️" },
+  "Emerald": { color: "#00c853", symbol: "🍀" },
+  "Elite": { color: "#9c27b0", symbol: "🔥" },
+  "Champion": { color: "#ff9100", symbol: "🏆" },
+  "Beast": { color: "#000000", symbol: "🐉" },
+  "Elite Platinum": { color: "#b3e5fc", symbol: "💠" },
+  "Elite Diamond": { color: "#1de9b6", symbol: "🔱" },
+  "Elite Ruby": { color: "#ff1744", symbol: "🩸" },
+  "Elite Emerald": { color: "#00e676", symbol: "🌿" },
+  "Elite Champion": { color: "#ffab00", symbol: "🎖️" },
+  "Elite Beast": { color: "#111111", symbol: "☠️" },
+  "UNSTOPPABLE BEAST": { color: "#ff0055", symbol: "💀" }
+};
+const chestRarity = { "Bronze":1,"Silver":1.2,"Gold":1.5,"Platinum":1.8,"Diamond":2,"Ruby":2,"Emerald":2,"Elite":2.2,"Champion":2.3,"Beast":2.5,"Elite Platinum":2.5,"Elite Diamond":2.7,"Elite Ruby":2.7,"Elite Emerald":2.7,"Elite Champion":3,"Elite Beast":3,"UNSTOPPABLE BEAST":3.5 };
+
+// ---------- BADGE SYSTEM ----------
+function showBadgeUnlock(rank, period){
+  const overlay = document.getElementById("badgeOverlay");
+  const badge = document.getElementById("badgeReveal");
+  const chest = document.getElementById("chest");
+
+  const style = rankStyles[rank] || { color:"#999", symbol:"⭐" };
+  const rarity = chestRarity[rank] || 1;
+
+  document.getElementById("badgeSymbol").innerText = style.symbol;
+  document.getElementById("badgeRank").innerText = rank;
+  document.getElementById("badgePeriod").innerText = period;
+  badge.style.background = style.color;
+  badge.style.color = (rank.includes("Beast")||rank.includes("Black"))?"white":"#111";
+
+  chest.style.boxShadow = `0 0 ${10*rarity}px ${5*rarity}px gold`;
+  chest.style.animation = `glow 1.5s infinite alternate, shake ${0.5/rarity}s infinite`;
+
+  overlay.classList.remove("hidden");
+  badge.classList.add("hidden");
+}
+
+function openChest(){
+  const chest=document.getElementById("chest");
+  const badge=document.getElementById("badgeReveal");
+  const book=document.getElementById("badgeBook");
+
+  chest.style.display="none";
+  setTimeout(()=>{ badge.classList.remove("hidden"); },500);
+
+  setTimeout(()=>{
+    badge.style.transition="all 1s ease-in-out";
+    badge.style.transform="translateY(300px) scale(0.3)";
+    badge.style.opacity="0";
+    book.classList.remove("hidden");
+    createSparks(30);
+  },2000);
+
+  setTimeout(()=>{
+    document.getElementById("badgeOverlay").classList.add("hidden");
+    saveBadge(); renderBadges();
+    badge.style.transform="none"; badge.style.opacity="1";
+  },3200);
+}
+
+function saveBadge(){
+  const lvlData=getLevel(xp);
+  const rank=getRank(lvlData.lvl);
+  const startMonth=seasonStart.toLocaleString("default",{month:"long",year:"numeric"});
+  const endMonth=new Date().toLocaleString("default",{month:"long",year:"numeric"});
+  const badge={ rank, period:`${startMonth} – ${endMonth}`, color:rankStyles[rank].color, symbol:rankStyles[rank].symbol };
+  const badges=JSON.parse(localStorage.getItem("badges"))||[];
+  badges.push(badge);
+  localStorage.setItem("badges",JSON.stringify(badge));
+}
+
+function renderBadges(){
+  const badges=JSON.parse(localStorage.getItem("badges"))||[];
+  const container=document.getElementById("badges");
+  container.innerHTML = badges.length===0? "<p>No badges yet — earn one this season 💪</p>":"";
+  badges.forEach(b=>{
+    const div=document.createElement("div");
+    div.className="card";
+    div.innerHTML=`<div style="width:100px;height:100px;background:${b.color};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.8em;margin:auto;color:${b.color.includes("#000")?"white":"#111"}">${b.symbol}</div><p style="font-weight:bold;margin-top:8px">${b.rank}</p><small>${b.period}</small>`;
+    container.appendChild(div);
+  });
+}
+
+// ---------- SEASON RESET ----------
+const now=new Date();
+const daysPassed=Math.floor((now-seasonStart)/86400000);
+if(daysPassed>=seasonLength){
+  const lvlData=getLevel(xp);
+  const rank=getRank(lvlData.lvl);
+  const startMonth=seasonStart.toLocaleString("default",{month:"long",year:"numeric"});
+  const endMonth=now.toLocaleString("default",{month:"long",year:"numeric"});
+  showBadgeUnlock(rank, `${startMonth} – ${endMonth}`);
+  localStorage.setItem("xp",0); localStorage.setItem("streak",0); localStorage.setItem("pushupsToday",0);
+  localStorage.setItem("bonus","false"); localStorage.setItem("completed","false");
+  localStorage.setItem("challenge_run",null); localStorage.setItem("challenge_pull",null); localStorage.setItem("challenge_combo",null);
+}
+
+updateUI();
+renderBadges();
+
+// ---------- PARTICLE SPARKS ----------
+function createSparks(n){
+  for(let i=0;i<n;i++){
+    const s=document.createElement("div");
+    s.className="spark";
+    s.style.left=(window.innerWidth/2 + (Math.random()*200-100))+"px";
+    s.style.top=(window.innerHeight/2 + (Math.random()*200-100))+"px";
+    s.style.setProperty('--x', (Math.random()*200-100)+'px');
+    s.style.setProperty('--y', (Math.random()*-200)+'px');
+    document.body.appendChild(s);
+    setTimeout(()=>{ s.remove(); },800);
+  }
+}
+</script>
+
+</body>
+</html>
